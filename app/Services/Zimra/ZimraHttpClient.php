@@ -32,7 +32,6 @@ class ZimraHttpClient
         $token = env('ZIMRA_TOKEN');
 
         $url = $baseUrl . '/' . ltrim($endpoint, '/');
-
         $client = Http::timeout($timeout)
             ->retry(2, 1000)
             ->acceptJson();

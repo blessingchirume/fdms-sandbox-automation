@@ -10,6 +10,8 @@ class Client extends Model
 {
     use HasFactory;
 
+    protected $connection = 'tenant';
+
     protected $fillable = [
         'name',
         'email',

@@ -21,9 +21,18 @@ class FiscalPayloadBuilder
         return $list;
     }
 
-    public function buildNotePayload(string $receiptType, Invoice $invoice, InvoiceItem $item, string $reason): array
+    public function buildNotePayload(string $receiptType, Invoice $invoice, InvoiceItem $item, string $reason, ?float $overrideAmount = null): array
     {
         $payload = $this->mapCommon($invoice, $invoice->client, $item);
+        if ($overrideAmount !== null) {
+            $payload['amount'] = (float) $overrideAmount;
+        }
+        // Sign rules: invoice/normal amounts >= 0; CreditNote amounts <= 0
+        if ($receiptType === 'CreditNote') {
+            $payload['amount'] = -abs((float) $payload['amount']);
+        } else {
+            $payload['amount'] = abs((float) $payload['amount']);
+        }
         $payload['receiptNotes'] = $reason;
         $payload['originalReceiptID'] = (string) $invoice->fiscalization_reference;
         $payload['receiptType'] = $receiptType; // 'CreditNote' | 'DebitNote'
@@ -38,7 +47,7 @@ class FiscalPayloadBuilder
         return [
             'productType' => 'AIRTIME', // fixed as per rule
             'product' => $item->description,
-            'amount' => (float) $item->unit_price, // quantity is always 1 in our demo
+            'amount' => abs((float) $item->unit_price), // base as positive; sign set by caller for notes
             'rechargeNumber' => $client->phone_no ?? $client->phone ?? null,
             'currency' => $invoice->currency,
 

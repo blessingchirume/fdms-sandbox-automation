@@ -4,7 +4,7 @@
         <td class="text-right">{{ number_format($exclusiveTotal, 2) }}</td>
     </tr>
     <tr>
-        <td class="text-right text-bold">Tax (15.5%):</td>
+        <td class="text-right text-bold">Total VAT:</td>
         <td class="text-right">{{ number_format($vat, 2) }}</td>
     </tr>
     <tr>

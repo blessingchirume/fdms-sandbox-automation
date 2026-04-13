@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CreditNote extends Model
 {
+    protected $connection = 'tenant';
+
     protected $fillable = [
         'amount',
         'tax_percent',

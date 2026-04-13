@@ -6,6 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class TaxInfo extends Model
 {
-    protected $table = 'tax_info';
-    protected $connection = 'zimra';
+    protected $connection = 'taxdb';
+
+    public function getTable()
+    {
+        $tenant = app()->bound('currentTenant') ? app('currentTenant') : null;
+        $table = $tenant?->taxdb_table ?: 'tax_info';
+        return $table;
+    }
 }

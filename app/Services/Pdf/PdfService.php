@@ -10,15 +10,20 @@ use Illuminate\Support\Facades\Storage;
 
 class PdfService
 {
-    private string $dir = 'fiscal-pdfs';
+    private function baseDir(): string
+    {
+        $tenant = app()->bound('currentTenant') ? app('currentTenant') : null;
+        $tid = $tenant?->id ?? 'unknown';
+        return 'fiscal-pdfs/' . $tid;
+    }
 
     public function generateInvoice(Invoice $invoice): string
     {
-        $file = sprintf('INV_%s_%s.pdf', $invoice->invoice_number, $invoice->currency);
+        // Use invoice_number as-is to avoid double INV prefix
+        $file = sprintf('%s_%s.pdf', $invoice->invoice_number, $invoice->currency);
         $this->ensureDir();
-
         $pdf = Pdf::loadView('invoices.pdf', ['invoice' => $invoice]);
-        Storage::put($this->dir . '/' . $file, $pdf->output());
+        Storage::put($this->baseDir() . '/' . $file, $pdf->output());
 
         return $file;
     }
@@ -30,7 +35,7 @@ class PdfService
         $this->ensureDir();
 
         $pdf = Pdf::loadView('invoices.credit-note', ['invoice' => $note]);
-        Storage::put($this->dir . '/' . $file, $pdf->output());
+        Storage::put($this->baseDir() . '/' . $file, $pdf->output());
 
         return $file;
     }
@@ -42,7 +47,7 @@ class PdfService
         $this->ensureDir();
 
         $pdf = Pdf::loadView('invoices.debit-note', ['invoice' => $note]);
-        Storage::put($this->dir . '/' . $file, $pdf->output());
+        Storage::put($this->baseDir() . '/' . $file, $pdf->output());
 
         return $file;
     }
@@ -50,7 +55,7 @@ class PdfService
     public function listPdfs(): array
     {
         $this->ensureDir();
-        return array_values(array_map(fn($p) => basename($p), Storage::files($this->dir)));
+        return array_values(array_map(fn($p) => basename($p), Storage::files($this->baseDir())));
     }
 
     private function taxLabel($taxPercent): string
@@ -63,9 +68,9 @@ class PdfService
 
     private function ensureDir(): void
     {
-        if (!Storage::exists($this->dir)) {
-            Storage::makeDirectory($this->dir);
+        $dir = $this->baseDir();
+        if (!Storage::exists($dir)) {
+            Storage::makeDirectory($dir);
         }
     }
 }
-

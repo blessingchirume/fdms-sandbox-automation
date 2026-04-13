@@ -9,25 +9,66 @@
 
 ## About Laravel
 
-## Demo Fiscal Batch (One-Click)
+## Multi-Tenancy (Database Switching)
 
-- POST the batch to create + fiscalize 2 invoices (USD, ZWG), 12 notes, and generate 14 PDFs stored under `storage/app/fiscal-pdfs`:
+This app implements simple multi-tenancy without users/auth. Admins explicitly select a tenant via routes or request parameters. There is one primary (landlord) DB holding the `tenants` table. Each tenant has its own database for business data and its own Tax Info DB connection.
 
-```
-curl -X POST http://localhost/api/demo/fiscal-batch
-```
+### Landlord: Create Tenants
 
-- List generated PDFs:
+1) Run landlord migrations (includes `tenants` table):
 
 ```
-curl http://localhost/api/demo/pdfs
+php artisan migrate
 ```
 
-- Download a specific PDF:
+2) Open Admin UI to create tenants:
+
+- GET `http://localhost/admin/tenants`
+- Create tenant with DB credentials and Tax Info DB credentials.
+
+### Provision Tenant Database
+
+Create schema in the tenant's database (idempotent):
 
 ```
-curl -L -o INV_XXXX_USD.pdf http://localhost/api/demo/pdfs/INV_XXXX_USD.pdf
+php artisan tenant:provision {tenantId}
 ```
+
+This creates tables: `clients`, `invoices`, `invoice_items`, `credit_notes`, `debit_notes` in the tenant DB only.
+
+You can also click the "Provision DB" button on the tenant edit page.
+
+### One-Click Fiscal Batch
+
+Trigger full batch for a tenant (uses tenant DB and tenant Tax Info DB):
+
+```
+curl -X POST http://localhost/api/admin/tenants/{tenantId}/fiscal-batch
+```
+
+- Creates 2 invoices (USD + ZWG @ `EXCHANGE_RATE=31`)
+- Each with 6 items (2x 15.5, 2x 0, 2x null)
+- Fiscalizes invoices and 12 notes (CN/DN per bracket per currency)
+- Generates PDFs for all 14 documents
+
+### Tenant-Scoped PDFs
+
+- List PDFs: `GET /api/admin/tenants/{tenant}/pdfs`
+- Download: `GET /api/admin/tenants/{tenant}/pdfs/{filename}`
+
+Files are stored under `storage/app/fiscal-pdfs/{tenant_id}/`.
+
+### Tenancy Rules
+
+- No users, no auth. No `auth()->user()` anywhere.
+- Tenant is resolved by middleware using `{tenant}` route param or `tenant_id` request param.
+- Models `Client`, `Invoice`, `InvoiceItem`, `CreditNote`, `DebitNote` use the `tenant` DB connection.
+- `TaxInfo` uses the `taxdb` connection and a tenant-defined table name.
+
+### Env
+
+- Global: `ZIMRA_BASE_URL`, `ZIMRA_TOKEN`, `EXCHANGE_RATE=31`
+- Tenant DB credentials are stored only in the `tenants` table.
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 

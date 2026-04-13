@@ -1,28 +1,28 @@
 <table class="w-100">
     <tr>
         <td style="width: 60%;">
-            <img src="{{ public_path('images/bridgevest_logo.jpg') }}" alt="EazzyPay Logo" class="logo"><br>
+            <img src="{{ public_path('images/180.jpg') }}" alt="EazzyPay Logo" class="logo"><br>
         </td>
 {{--        <td style="width: 60%;">--}}
 {{--            <img src="{{ public_path('images/180.jpg') }}" alt="EazzyPay Logo" class="logo"><br>--}}
 {{--        </td>--}}
         <td class="text-left">
+            @php($tenant = app()->bound('currentTenant') ? app('currentTenant') : null)
+            @php($taxInfo = $invoice->taxInfo ?? null)
+            @php($client = $invoice->client ?? null)
+            @php($noteTaxInfo = isset($note) ? ($note->taxInfo ?? null) : null)
+            @php($relatedInvoiceTaxInfo = isset($note) ? ($note->invoice?->taxInfo ?? null) : null)
             <strong>Date:</strong> {{ $date ?? date('Y-m-d h:m') }}<br>
             <strong>{{ $documentType }} #:</strong> {{ $invoice->invoice_number }}<br>
-            {{--            <strong>Invoice No:</strong> 3/370 <br>--}}
-            <strong>Customer reference
-                No: </strong>{{ isset($originalReceiptId) ? $note->taxInfo->invoice_no : $invoice->taxInfo->invoice_no }}
-            <br>
-{{--            <strong>Device Serial No: </strong>got-1<br>--}}
-            <strong>Device Serial No: </strong>paymentsme-1<br>
-            <strong>Device ID: </strong>32080<br>
-            <strong>Fiscal day No:</strong> {{ $invoice->taxInfo->fiscal_day_no }}<br>
+            <strong>Customer reference No: </strong>{{ isset($originalReceiptId) ? ($noteTaxInfo?->invoice_no ?? '') : ($taxInfo?->invoice_no ?? '') }}<br>
+            <strong>Device Serial No: </strong>{{ $tenant->device_serial ?? 'N/A' }}<br>
+            <strong>Device ID: </strong>{{ $tenant->device_id ?? 'N/A' }}<br>
+            <strong>Fiscal day No:</strong> {{ $taxInfo?->fiscal_day_no ?? '' }}<br>
             <strong>Currency:</strong> {{ $invoice->currency }}
             @isset($originalReceiptId)
                 <br><br>
                 <strong>Original Receipt ID:</strong> {{ $originalReceiptId }}<br>
-                <strong>{{ $documentType == 'CREDIT NOTE' ? 'Credited' : 'Debited'  }}
-                    Invoice:</strong>{{ $note->invoice->taxInfo->invoice_no }}<br>
+                <strong>{{ $documentType == 'CREDIT NOTE' ? 'Credited' : 'Debited'  }} Invoice:</strong> {{ $relatedInvoiceTaxInfo?->invoice_no ?? '' }}<br>
             @endisset
         </td>
     </tr>
@@ -47,13 +47,13 @@
 {{--                        {{ auth()->user()->tenant->mobile ?? '' }}--}}
                         <p><strong>RECEIVED FROM</strong><br>
                         <div class="border-bottom"></div>
-                        <strong>BRIDGEVEST CAPITAL</strong><br>
-                        <strong>TIN:</strong>   2001014485<br>
-                        <strong>VAT No:</strong>   <br><br>
-                        BRIDGEVEST CAPITAL (PVT) LTD<br>
-                        67, KWAME NKRUMAH STREET, HARARE<br>
-                        chirume37@gmail.com<br>
-                        0783123519
+                        <strong>{{ $tenant->name ?? '' }}</strong><br>
+                        <strong>TIN:</strong>   {{ $tenant->zimra_tin_number ?? '' }}<br>
+                        <strong>VAT No:</strong>   {{ $tenant->zimra_vat_number ?? '' }}<br><br>
+                        {{ $tenant->zimra_registered_name ?? '' }}<br>
+                        {{ $tenant->zimra_registered_address ?? '' }}<br>
+                        {{ $tenant->email ?? '' }}<br>
+                        {{ $tenant->mobile ?? '' }}
                     </td>
                 </tr>
             </table>
@@ -64,13 +64,13 @@
                     <td style="width: 50%;" class="text-left">
                         <p><strong>CUSTOMER DETAILS</strong><br>
                         <div class="border-bottom"></div>
-                        <strong>{{ $invoice->taxInfo->buyer_trade_name  }}</strong><br>
-                        <strong>TIN:</strong> {{ $invoice->client->buyer_tin }}<br>
-                        <strong>VAT No:</strong> {{ $invoice->client->vat_number }}<br><br>
-                        {{$invoice->client->buyer_register_name }}<br>
-                        {{ $invoice->client->buyer_address }}<br>
-                        {{ $invoice->client->email ?? ''}}<br>
-                        {{ $invoice->client->phone_no ?? '' }}<br>
+                        <strong>{{ $taxInfo?->buyer_trade_name ?? $client?->buyer_trade_name ?? '' }}</strong><br>
+                        <strong>TIN:</strong> {{ $client?->buyer_tin ?? '' }}<br>
+                        <strong>VAT No:</strong> {{ $client?->vat_number ?? '' }}<br><br>
+                        {{ $client?->buyer_register_name ?? '' }}<br>
+                        {{ $client?->buyer_address ?? $client?->address ?? '' }}<br>
+                        {{ $client?->email ?? '' }}<br>
+                        {{ $client?->phone_no ?? $client?->phone ?? '' }}<br>
                     </td>
                 </tr>
             </table>
@@ -78,4 +78,3 @@
     </tr>
 </table>
 <div class="border-bottom"></div>
-

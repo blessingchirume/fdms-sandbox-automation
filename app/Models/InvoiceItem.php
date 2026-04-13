@@ -10,6 +10,8 @@ class InvoiceItem extends Model
 {
     use HasFactory;
 
+    protected $connection = 'tenant';
+
     /**
      * The attributes that are mass assignable.
      *

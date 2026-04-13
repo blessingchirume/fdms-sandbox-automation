@@ -35,7 +35,7 @@ class FiscalizationOrchestrator
         $today = Carbon::today();
 
         // Idempotency: cleanup existing demo data for today
-        DB::transaction(function () use ($today) {
+        DB::connection('tenant')->transaction(function () use ($today) {
             $existing = Invoice::whereDate('created_at', $today)
                 ->where('status', 'demo')
                 ->get();
@@ -53,7 +53,7 @@ class FiscalizationOrchestrator
         $client = $this->upsertDemoClient();
 
         // Step 2: Create invoices and items
-        [$usdInvoice, $zwgInvoice] = DB::transaction(function () use ($client) {
+        [$usdInvoice, $zwgInvoice] = DB::connection('tenant')->transaction(function () use ($client) {
             $usd = $this->createInvoiceWithItems($client, 'USD', 1);
             $zwg = $this->createInvoiceWithItems($client, 'ZWG', (float) env('EXCHANGE_RATE', 31));
             return [$usd, $zwg];
@@ -61,8 +61,14 @@ class FiscalizationOrchestrator
 
         // Step 3: Fiscalize both invoices
         foreach ([$usdInvoice, $zwgInvoice] as $invoice) {
+            // Ensure invoice total is non-negative
+            if ((float) $invoice->total_amount < 0) {
+                $invoice->total_amount = abs((float) $invoice->total_amount);
+                $invoice->save();
+            }
             $payload = $this->builder->buildInvoicePayload($invoice);
             $resp = $this->http->submitInvoice($payload);
+            sleep(2);
             $receiptId = Arr::get($resp, 'body.data.receiptID') ?? Arr::get($resp, 'body.receiptID');
             $invoice->fiscalization_reference = $receiptId;
             $invoice->fiscalization_response = json_encode($resp['body'] ?? []);
@@ -110,8 +116,8 @@ class FiscalizationOrchestrator
     private function upsertDemoClient(): Client
     {
         $attrs = [
-            'buyer_tin' => '000123456',
-            'vat_number' => 'VAT-123456',
+            'buyer_tin' => '2002356410',
+            'vat_number' => '',
         ];
         $data = [
             'name' => 'Indigonvision Trading Pvt Ltd',
@@ -127,7 +133,7 @@ class FiscalizationOrchestrator
             'house_no' => '1',
             'district' => 'CBD',
             'buyer_tin' => '000123456',
-            'vat_number' => 'VAT-123456',
+            'vat_number' => '',
             'phone_no' => '+263777000000',
         ];
         return tap(Client::firstOrNew($attrs), function ($c) use ($data) {
@@ -139,15 +145,15 @@ class FiscalizationOrchestrator
     private function createInvoiceWithItems(Client $client, string $currency, float $multiplier): Invoice
     {
         $items = [
-            ['desc' => 'Gas', 'amount' => 2397.60, 'tax' => null],
+//            ['desc' => 'Gas', 'amount' => 2397.60, 'tax' => null],
 //            ['desc' => 'Econet Airtime 50', 'amount' => 50, 'tax' => 15.5],
-//            ['desc' => 'NetOne Airtime 30', 'amount' => 30, 'tax' => 15.5],
-            ['desc' => 'Telecel Data Bundle 10', 'amount' => 10, 'tax' => 0],
-            ['desc' => 'Econet WhatsApp Bundle 5', 'amount' => 5, 'tax' => 0],
-            ['desc' => 'NetOne Voice Bundle 20', 'amount' => 20, 'tax' => null],
+//            ['desc' => 'NetOne Airtime', 'amount' => 30, 'tax' => 15.5],
+            ['desc' => 'Ginger Spice', 'amount' => 10, 'tax' => 0],
+//            ['desc' => 'Econet WhatsApp Bundle', 'amount' => 5, 'tax' => 0],
+//            ['desc' => 'NetOne Voice Bundle', 'amount' => 20, 'tax' => null],
         ];
 
-        return DB::transaction(function () use ($client, $currency, $items, $multiplier) {
+        return DB::connection('tenant')->transaction(function () use ($client, $currency, $items, $multiplier) {
             $invoice = new Invoice([
                 'client_id' => $client->id,
                 'currency' => $currency,
@@ -215,7 +221,7 @@ class FiscalizationOrchestrator
 
         foreach ($itemsByTax as $label => $item) {
             if (!$item) continue;
-
+            sleep(2);
             // Credit Note
             $credit = new CreditNote([
                 'invoice_id' => $invoice->id,
@@ -228,7 +234,7 @@ class FiscalizationOrchestrator
             $credit->save();
             $this->fiscalizeNote('CreditNote', $invoice, $item, $credit);
             $createdCredit[] = $credit->fresh('invoice');
-
+            sleep(2);
             // Debit Note
             $debit = new DebitNote([
                 'invoice_id' => $invoice->id,
@@ -251,7 +257,23 @@ class FiscalizationOrchestrator
 
     private function fiscalizeNote(string $type, Invoice $invoice, InvoiceItem $item, CreditNote|DebitNote $note): void
     {
-        $payload = app(FiscalPayloadBuilder::class)->buildNotePayload($type, $invoice, $item, (string) $note->receipt_notes);
+        // Enforce amount rules
+        $label = $this->taxLabelForItem($item);
+        $sumBracket = 0.0;
+        foreach ($invoice->items as $it) {
+            if ($this->taxLabelForItem($it) === $label) {
+                $sumBracket += (float) $it->unit_price;
+            }
+        }
+        $noteAmount = max(0.0, (float) $note->amount);
+        if ($type === 'CreditNote') {
+            // Credit amount must be less than sum of amounts in same tax bracket
+            $maxAllowed = max(0.0, round($sumBracket - 0.01, 2));
+            $noteAmount = min($noteAmount, $maxAllowed);
+        }
+
+        $payload = app(FiscalPayloadBuilder::class)
+            ->buildNotePayload($type, $invoice, $item, (string) $note->receipt_notes, $noteAmount);
         if ($type === 'CreditNote') {
             $resp = $this->http->submitCreditNote($payload);
         } else {
