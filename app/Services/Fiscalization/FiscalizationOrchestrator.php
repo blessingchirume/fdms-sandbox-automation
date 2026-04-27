@@ -145,8 +145,8 @@ class FiscalizationOrchestrator
     private function createInvoiceWithItems(Client $client, string $currency, float $multiplier): Invoice
     {
         $items = [
-//            ['desc' => 'Gas', 'amount' => 2397.60, 'tax' => null],
-//            ['desc' => 'Econet Airtime 50', 'amount' => 50, 'tax' => 15.5],
+            ['desc' => 'Gas', 'amount' => 2397.60, 'tax' => null],
+            ['desc' => 'Econet Airtime 50', 'amount' => 50, 'tax' => 15.5],
 //            ['desc' => 'NetOne Airtime', 'amount' => 30, 'tax' => 15.5],
             ['desc' => 'Ginger Spice', 'amount' => 10, 'tax' => 0],
 //            ['desc' => 'Econet WhatsApp Bundle', 'amount' => 5, 'tax' => 0],
